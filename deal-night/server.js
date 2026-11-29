@@ -5,12 +5,12 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { Game, GameError, RULES, COLORS, DEFAULT_SETTINGS, ACTION_INFO, cleanSettings } = require('./game');
+const { Game, GameError, RULES, COLORS, DEFAULT_SETTINGS, ACTION_INFO, TRACK_TOTALS, cleanSettings } = require('./game');
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC = path.join(__dirname, 'public');
 const rooms = new Map();
-const META = { rules: RULES, colors: COLORS, defaults: DEFAULT_SETTINGS, actions: ACTION_INFO };
+const META = { rules: RULES, colors: COLORS, defaults: DEFAULT_SETTINGS, actions: ACTION_INFO, trackTotals: TRACK_TOTALS };
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 function newCode() {

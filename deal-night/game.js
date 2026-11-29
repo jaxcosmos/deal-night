@@ -140,7 +140,10 @@ class Game {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
-  addLog(text, to) { this.log.push({ n: ++this.seq, text, to: to || null }); if (this.log.length > 300) this.log.shift(); }
+  addLog(text, to, extra) {
+    this.log.push({ n: ++this.seq, text, to: to || null, turn: this.turn ? this.turn.serial : 0, ...(extra || {}) });
+    if (this.log.length > 400) this.log.shift();
+  }
   player(id) { return this.players.find((p) => p.id === id) || fail('Unknown player.'); }
   current() { return this.players[this.turnIdx]; }
   others(p) { return this.players.filter((q) => q.id !== p.id); }
@@ -227,7 +230,7 @@ class Game {
     for (const p of order) {
       if (this.completeColors(p).size >= this.settings.setsToWin) {
         this.phase = 'ended'; this.winner = p.id; this.window = null; this.payments = null;
-        this.addLog(`${p.name} wins with ${this.settings.setsToWin} complete sets!`);
+        this.addLog(`${p.name} wins with ${this.settings.setsToWin} complete sets!`, null, { icon: 'win', by: p.id });
         return true;
       }
     }
@@ -248,11 +251,11 @@ class Game {
         }
       if (p.skip > 0) {
         p.skip--;
-        this.addLog(`${p.name}'s turn is skipped.`);
+        this.addLog(`${p.name}'s turn is skipped.`, null, { icon: 'skip', by: p.id });
         this.turnIdx = (this.turnIdx + 1) % this.players.length;
         continue;
       }
-      this.addLog(`${p.name}'s turn.`);
+      this.addLog(`${p.name}'s turn.`, null, { icon: 'turn', by: p.id });
       if (!(this.settings.discardDive && this.discard.length)) this.doDraw(p);
       return;
     }
@@ -260,7 +263,7 @@ class Game {
   doDraw(p) {
     const n = p.hand.length === 0 ? 5 : 2;
     this.drawCards(p, n);
-    this.addLog(`${p.name} draws ${n}.`);
+    this.addLog(`${p.name} draws ${n}.`, null, { icon: 'draw', by: p.id });
     this.turn.stage = 'play';
   }
   nextTurn() {
@@ -300,7 +303,7 @@ class Game {
     if (i < 0) fail('That card is not in the discard pile.');
     const card = this.discard.splice(i, 1)[0];
     this.turn.stage = 'play'; this.turn.playsLeft = 0;
-    this.addLog(`${p.name} dives into the discard pile for ${this.label(card)}.`);
+    this.addLog(`${p.name} dives into the discard pile for ${this.label(card)}.`, null, { card, by: p.id });
     this.beginPlay(p, { type: 'dive', card, targets: [] });
   }
 
@@ -312,7 +315,7 @@ class Game {
     if (i < 0) fail('That card is not in your bank.');
     const card = p.bank.splice(i, 1)[0];
     this.turn.playsLeft--;
-    this.addLog(`${p.name} withdraws ${this.label(card)} from their bank.`);
+    this.addLog(`${p.name} withdraws ${this.label(card)} from their bank.`, null, { card, by: p.id });
     this.beginPlay(p, { type: 'withdraw', card, targets: [] });
   }
 
@@ -337,6 +340,7 @@ class Game {
   actEndTurn(p) {
     this.mustBeTurn(p, 'play');
     if (p.hand.length > this.settings.handLimit) { this.turn.stage = 'discard'; return; }
+    this.addLog(`${p.name} ends their turn.`, null, { icon: 'end', by: p.id });
     this.nextTurn();
   }
 
@@ -347,7 +351,7 @@ class Game {
     if (ids.length !== need) fail(`Discard exactly ${need} card(s).`);
     for (const id of ids) if (!p.hand.some((c) => c.id === id)) fail('Card not in hand.');
     for (const id of ids) this.discard.push(this.takeFromHand(p, id));
-    this.addLog(`${p.name} discards ${need} card(s).`);
+    this.addLog(`${p.name} discards ${need} card(s) and ends their turn.`, null, { icon: 'end', by: p.id });
     this.nextTurn();
   }
 
@@ -376,7 +380,7 @@ class Game {
     this.takeFromHand(p, card.id);
     if (!free) this.turn.playsLeft--;
     play.free = free;
-    this.addLog(this.describePlay(p, play));
+    this.addLog(this.describePlay(p, play), null, { card, by: p.id });
     this.beginPlay(p, play);
   }
 
@@ -514,7 +518,7 @@ class Game {
       chain.allowed = [];
       chain.deadline = now + this.settings.noTimer * 1000;
       const odd = chain.nos.length % 2 === 1;
-      this.addLog(`${p.name} says NO!` + (odd ? '' : ' (the play is back on)'));
+      this.addLog(`${p.name} says NO!` + (odd ? '' : ' (the play is back on)'), null, { card: jsn, by: p.id });
     } else {
       if (!chain.allowed.includes(p.id)) chain.allowed.push(p.id);
     }
@@ -742,7 +746,7 @@ class Game {
       }
     }
     this.normalize(from); this.normalize(to);
-    this.addLog(`${from.name} pays ${to.name} ${total}M${parts.length ? ': ' + parts.join(', ') : ''}${note}.`);
+    this.addLog(`${from.name} pays ${to.name} ${total}M${parts.length ? ': ' + parts.join(', ') : ''}${note}.`, null, { icon: 'pay', by: from.id });
     this.payments = this.payments.filter((x) => x !== pay);
     if (!this.payments.length) this.payments = null;
     this.checkWin();
@@ -774,9 +778,17 @@ class Game {
       },
       payments: this.payments && this.payments.map((x) => ({ ...x })),
       myAssets: this.payments && this.payments.some((x) => x.from === forId) ? this.assets(this.player(forId), this.payments.find((x) => x.from === forId).mode) : null,
-      log: this.log.filter((e) => !e.to || e.to.includes(forId)).slice(-80),
+      log: this.log.filter((e) => !e.to || e.to.includes(forId)).slice(-150),
     };
   }
 }
 
-module.exports = { Game, GameError, COLORS, RULES, DEFAULT_SETTINGS, ACTION_INFO, cleanSettings, buildDeck };
+function trackKey(c) {
+  if (c.kind === 'action') return c.action;
+  if (c.kind === 'rent') return c.rentColors === 'any' ? 'wildRent' : 'rent:' + c.rentColors.join('-');
+  return null;
+}
+const TRACK_TOTALS = {};
+for (const c of buildDeck()) { const k = trackKey(c); if (k) TRACK_TOTALS[k] = (TRACK_TOTALS[k] || 0) + 1; }
+
+module.exports = { trackKey, TRACK_TOTALS, Game, GameError, COLORS, RULES, DEFAULT_SETTINGS, ACTION_INFO, cleanSettings, buildDeck };
