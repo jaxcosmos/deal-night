@@ -76,6 +76,7 @@ function specialTag(c) {
 function cardHTML(c, opts = {}) {
   const cls = ['card'];
   if (opts.mini) cls.push('mini');
+  if (opts.tiny) cls.push('tiny');
   if (opts.click) cls.push('click');
   if (opts.sel) cls.push('sel');
   if (c.dormant) cls.push('dormant');
@@ -118,10 +119,10 @@ function setHTML(g, opts = {}) {
   const full = isComplete(g);
   const cards = g.cards.map((c) => {
     const clickable = opts.clickWild && c.kind === 'wild';
-    return cardHTML(c, { mini: opts.mini, asColor: c.kind === 'wild' ? g.color : null, click: clickable, attrs: clickable ? `data-wild="${c.id}"` : '' });
+    return cardHTML(c, { mini: opts.mini, tiny: opts.tiny, asColor: c.kind === 'wild' ? g.color : null, click: clickable, attrs: clickable ? `data-wild="${c.id}"` : '' });
   }).join('');
-  const blds = [g.house, g.hotel].filter(Boolean).map((b) => cardHTML(b, { mini: opts.mini })).join('');
-  return `<div class="set ${full ? 'full' : ''}"><div class="stack">${cards}${blds}</div><div class="lbl">${esc(info.name)} ${g.cards.length}/${info.size}${g.locked ? ' 🔒' : ''}<br>rent ${rentFor(g)}M</div></div>`;
+  const blds = [g.house, g.hotel].filter(Boolean).map((b) => cardHTML(b, { mini: opts.mini, tiny: opts.tiny })).join('');
+  return `<div class="set ${full ? 'full' : ''}"><div class="stack">${cards}${blds}</div><div class="lbl">${opts.tiny ? '' : esc(info.name) + ' '}${g.cards.length}/${info.size}${g.locked ? ' 🔒' : ''}<br>${opts.tiny ? '' : 'rent '}${rentFor(g)}M</div></div>`;
 }
 
 // ---------- screens ----------
@@ -250,10 +251,12 @@ function renderGame() {
       ${isHost ? '<button class="small ghost" id="endgame">End game</button>' : ''}
     </div>
     <div class="opps">${opps.map((p) => `<div class="opp ${g.turn.playerId === p.id ? 'turn' : ''}" data-opp="${p.id}">
-        <div class="hd"><span class="dot ${conn(p.id) ? '' : 'off'}"></span>${esc(p.name)}${p.skip ? ' <span class="badge">skipped next</span>' : ''}<span class="grow"></span><span class="muted" style="font-size:12px">🂠 ${p.handCount} in hand</span></div>
-        <div class="stats">Bank ${p.bank.reduce((s, c) => s + c.value, 0)}M · ${p.complete}/${st.setsToWin} sets</div>
-        <div class="chips">${p.groups.map(chipHTML).join('') || '<span class="muted" style="font-size:12px">No properties</span>'}</div>
-        ${p.hand.length ? `<div class="row" style="margin-top:5px">${p.hand.map((c) => cardHTML(c, { mini: true })).join('')}</div>` : ''}
+        <div class="hd"><span class="dot ${conn(p.id) ? '' : 'off'}"></span>${esc(p.name)}${p.skip ? ' <span class="badge">skipped next</span>' : ''}<span class="grow"></span><span class="muted" style="font-size:12px">${p.complete}/${st.setsToWin} sets</span></div>
+        <div class="oppzone">
+          <div class="ozone"><div class="olbl">Hand ${p.handCount}</div><div class="fan">${Array.from({ length: Math.max(0, p.handCount - p.hand.length) }, () => '<div class="card tiny back"></div>').join('')}${p.hand.map((c) => cardHTML(c, { tiny: true })).join('')}${p.handCount ? '' : '<span class="muted" style="font-size:11px">empty</span>'}</div></div>
+          <div class="ozone"><div class="olbl">Bank ${p.bank.reduce((s, c) => s + c.value, 0)}M</div><div class="fan">${p.bank.map((c) => cardHTML(c, { tiny: true })).join('') || '<span class="muted" style="font-size:11px">empty</span>'}</div></div>
+        </div>
+        <div class="ozone"><div class="olbl">Properties</div><div class="sets osets">${p.groups.map((x) => setHTML(x, { tiny: true })).join('') || '<span class="muted" style="font-size:11px">none yet</span>'}</div></div>
       </div>`).join('')}</div>
     <div class="mid">
       <div class="pile"><div class="card back"></div>Deck ${g.deckCount}</div>
