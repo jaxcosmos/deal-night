@@ -372,6 +372,18 @@ function modal(inner, closable = true) {
   if (closable) modalRoot.querySelector('.overlay').onclick = (e) => { if (e.target.dataset.close) closeModal(); };
 }
 function closeModal() { ui.modal = null; modalRoot.innerHTML = ''; }
+// Docked panel: sits at the bottom of the screen so the board stays visible above it.
+function dock(inner, key, minLabel) {
+  if (ui.dockMin === key) {
+    modalRoot.innerHTML = `<div class="dock min"><div class="dockbar"><b class="grow">${minLabel}</b><button class="primary small" id="dockshow">Show</button></div></div>`;
+    modalRoot.querySelector('#dockshow').onclick = () => { ui.dockMin = null; renderModal(); };
+    return false;
+  }
+  modalRoot.innerHTML = `<div class="dock"><button class="small ghost dockhide" id="dockhide" title="Shrink this panel to see the whole board">▾ Hide</button><div class="dockinner">${inner}</div></div>`;
+  modalRoot.querySelector('#dockhide').onclick = () => { ui.dockMin = key; renderModal(); };
+  return true;
+}
+new MutationObserver(() => document.body.classList.toggle('docked', !!modalRoot.querySelector('.dock:not(.min)'))).observe(modalRoot, { childList: true });
 
 function renderModal() {
   if (!S || !G()) { modalRoot.innerHTML = ''; return; }
@@ -432,11 +444,11 @@ function renderResponse() {
     buttons = `<div class="bigbtns"><button class="danger" id="sayno" ${jsn ? '' : 'disabled'}>✋ ${verb}</button><button class="good" id="allow">${lastNo && mine.nos.length % 2 === 1 ? 'Accept the No' : 'Allow'}</button></div>
       ${jsn ? '' : '<div class="muted" style="margin-top:6px">You have no Just Say No card.</div>'}`;
   } else buttons = `<div class="muted" style="margin-top:10px">${w.actorId === S.you ? 'Waiting to see if anyone says No…' : 'Waiting for responses…'}</div>`;
-  modal(`<h2>${esc(w.play.text)}</h2>
-    ${targets.length ? `<div class="muted">Target: ${esc(targets.join(', '))}</div>` : ''}
-    <div class="row" style="margin-top:10px;align-items:flex-start">${cardHTML(w.play.card)}<div class="grow">${describeDetail(w.play)}${chainsHTML}
-    ${anyNo ? `<div class="hint">${w.universal ? 'Right now this play is cancelled.' : 'Right now it is blocked for the players marked NO.'}</div>` : ''}</div></div>
-    ${buttons}`, false);
+  const shown = dock(`<div class="row" style="align-items:flex-start;gap:14px">${cardHTML(w.play.card)}<div class="grow" style="min-width:220px"><h2>${esc(w.play.text)}</h2>
+    ${targets.length ? `<div class="muted">Target: ${esc(targets.join(', '))}</div>` : ''}${describeDetail(w.play)}${chainsHTML}
+    ${anyNo ? `<div class="hint">${w.universal ? 'Right now this play is cancelled.' : 'Right now it is blocked for the players marked NO.'}</div>` : ''}</div>
+    <div class="dockact">${buttons}</div></div>`, 'w' + w.id, `${esc(w.play.text)}${mine ? ' — you can respond' : ''}`);
+  if (!shown) return;
   const no = modalRoot.querySelector('#sayno');
   if (no) no.onclick = () => act({ type: 'respond', chainId: mine.id, say: 'no', cardId: jsn && jsn.id });
   const al = modalRoot.querySelector('#allow');
@@ -489,11 +501,12 @@ function renderPayment() {
   if (pay.mode === 'property') hint = '🎯 Property Strike: you must pay with property only. Your bank is ignored.';
   else if (g.settings.moneyFirst) hint = bankTotal >= pay.amount ? 'Money First: you have enough money, so pay from your bank only.' : 'Money First: all your money must go, plus property for the rest.';
   if (g.settings.buildingLock && refs.some((r) => r.a.kind === 'group')) hint += ' Locked sets can only be paid as a whole set.';
-  modal(`<h2>You owe ${esc(pById(pay.to).name)} ${pay.amount}M</h2>
+  const shown = dock(`<div class="row" style="align-items:flex-start;gap:14px"><div class="grow" style="min-width:240px"><h2>You owe ${esc(pById(pay.to).name)} ${pay.amount}M</h2>
     <div class="hint">${esc(hint)}</div>
-    <div class="paytotal">Selected: <span style="color:${total >= pay.amount ? 'var(--good)' : 'var(--accent)'}">${total}M</span> / ${pay.amount}M</div>
-    <div class="cardopts">${refs.map((r) => `<div class="asset ${ui.paySel.has(r.key) ? 'sel' : ''}" data-k="${esc(r.key)}">${r.html}<span>${esc(r.label)}</span></div>`).join('')}</div>
-    <div class="bigbtns"><button class="ghost" id="clr">Clear</button><button class="primary" id="paybtn">Pay ${total}M</button></div>`, false);
+    <div class="cardopts">${refs.map((r) => `<div class="asset ${ui.paySel.has(r.key) ? 'sel' : ''}" data-k="${esc(r.key)}">${r.html}<span>${esc(r.label)}</span></div>`).join('')}</div></div>
+    <div class="dockact"><div class="paytotal">Selected: <span style="color:${total >= pay.amount ? 'var(--good)' : 'var(--accent)'}">${total}M</span> / ${pay.amount}M</div>
+    <div class="bigbtns" style="margin-top:4px"><button class="ghost" id="clr">Clear</button><button class="primary" id="paybtn">Pay ${total}M</button></div></div></div>`, 'p' + pay.id, `You owe ${esc(pById(pay.to).name)} ${pay.amount}M`);
+  if (!shown) return;
   modalRoot.querySelectorAll('[data-k]').forEach((el) => el.onclick = () => {
     const k = el.dataset.k;
     ui.paySel.has(k) ? ui.paySel.delete(k) : ui.paySel.add(k);
